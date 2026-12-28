@@ -2131,13 +2131,15 @@ function select(i, pushHist, reveal=true){
     </div>
     ${nodeAllowedInEra(i) ? '' : `<p class="pfilter-note">${n.death < eraMin ? '此人物在所选回目之前已故，当期关系已隐藏。' : `此人物第 ${n.death} 回追述已故，当期关系已隐藏。`}</p>`}
     ${aliasHtml}${trInfo ? `<button class="ptree sheet-tree" type="button">谱系·${esc(trInfo.title)}</button>` : ''}
+    ${n.deg === 0 ? '<p class="hint">书中有此人出场，图谱暂未收录可确认的人物关系。</p>' : ''}
     ${deathHtml}${histHtml}${pqBox}${sects}${hidBlock}
     <p class="no-match hint" hidden>没有匹配的关系</p></div>`;
   const toggle = pin.querySelector('.sheet-toggle');
   const syncSheet = ()=>{
     const expanded = panel.classList.contains('expanded');
     toggle.setAttribute('aria-expanded', String(expanded));
-    toggle.textContent = expanded ? '收起详情 ▾' : `查看关系与${publicDemo ? '出处' : '引文'}（${shownTotal}） ▴`;
+    toggle.textContent = expanded ? '收起详情 ▾' : n.deg === 0 ? '查看人物简介 ▴' :
+      `查看关系与${publicDemo ? '出处' : '引文'}（${shownTotal}） ▴`;
   };
   syncSheet();
   const expandSheet = open=>{
