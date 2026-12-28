@@ -1,0 +1,23 @@
+name: 人物或关系勘误
+description: 反馈同名人物、错漏关系、回目或谱系问题
+title: "[勘误] "
+body:
+  - type: input
+    id: people
+    attributes:
+      label: 人物与关系
+      placeholder: 周瑜、鲁肃，举荐
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: 回目、关系 ID 或图谱链接
+      placeholder: 第 29 回
+  - type: textarea
+    id: reason
+    attributes:
+      label: 建议和依据
+      description: 请说明小说中的情节及判断理由，注明回目即可。请勿上传整章电子文本。
+    validations:
+      required: true
