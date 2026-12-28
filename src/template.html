@@ -3,7 +3,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>《三国演义》人物关系图谱</title>
 <style>
   :root{
@@ -79,7 +79,7 @@
     outline-offset:2px;box-shadow:inset 0 0 0 3px var(--jade),inset 0 0 0 4px #d9e4c64a}
   .path-toggle span{color:inherit}
   .path-toggle:hover,.path-toggle[aria-expanded=true]{background-color:#173f3a;color:white}
-  .sheet-toggle,.sheet-tree{display:none}
+  .sheet-toggle,.sheet-tree,.mobile-only{display:none}
   .srch{position:relative}
   input[type=search]{width:100%;padding:8px 9px;border:1px solid var(--line);background:var(--card);
     border-radius:5px;font-size:13px;font-family:var(--ui);color:var(--ink);outline:none;transition:border-color .15s}
@@ -123,6 +123,7 @@
   .pathbtns button{flex:1;padding:4px 6px;border:1px solid var(--line);border-radius:2px;background:var(--card);
     font-family:inherit;font-size:11px;color:var(--ink2);cursor:pointer;transition:all .15s}
   .pathbtns button:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  #pFit{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:2px;padding:1px 7px;font:10.5px var(--ui);cursor:pointer}
   .pathout{margin-top:7px;font-size:11.5px;line-height:1.65;color:var(--ink2);background:var(--paper);
     border-radius:4px;padding:7px 9px;display:none}
   .pathout.show{display:block}
@@ -167,9 +168,10 @@
   .river{left:0;bottom:0;width:min(30%,40vh,520px);opacity:.62}
   #stage:has(.graph-with-sheet) .margin-art{opacity:.22}
   #stage:has(#graphView[hidden]) .margin-art{opacity:.12}
-  #graphView{position:absolute;inset:0;overflow:hidden}
+  /* 连线底图有额外边距。聚焦输入框或滚动详情时，禁止连带滚动整个画布。 */
+  #graphView{position:absolute;inset:0;overflow:hidden;overflow:clip}
   #edges{position:absolute;left:0;top:0;pointer-events:none}
-  #cv{position:relative;display:block;width:100%;height:100%;cursor:grab}
+  #cv{position:relative;display:block;width:100%;height:100%;cursor:grab;user-select:none;-webkit-touch-callout:none}
   #cv.drag{cursor:grabbing}
   #stageTools,#legend{position:absolute;display:flex;align-items:center;z-index:4}
   #stageTools{left:24px;top:22px;background:var(--card);border:1px solid #bec4b5;border-radius:4px;padding:2px;box-shadow:0 2px 8px #493d2210}
@@ -178,6 +180,8 @@
   #stageTools .icon{width:16px;height:16px;color:var(--jade)}
   #stageTools button:hover{background:var(--wash);color:var(--ink)}
   #stageTools button+button{box-shadow:-1px 0 var(--line2)}
+  #stageTools #stageToolsToggle{display:none}
+  #stageActions{display:flex}
   #legend{bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--muted);
     padding:8px 12px;gap:18px;white-space:nowrap;background:#fcfaf2ed;border-radius:4px;
     box-shadow:0 0 0 1px #b5b79f88,0 2px 10px #493d220d}
@@ -199,6 +203,8 @@
   .tip-rel-hd{font:600 12px/1.6 var(--ui);color:#fff1d8}
   .tip-rel-ch{font-weight:400;color:#b9c7c0;margin-left:5px}
   .tip-rel-q{margin-top:2px;font:12px/1.6 var(--song);color:#d9dfdb}
+  #tip.touch-preview{width:max-content;line-height:1.8;font-size:14px;transition:none}
+  .touch-preview .tip-rel-ch{font-size:12px}
   #panel{display:none;position:absolute;inset:0 0 0 auto;z-index:9;width:min(346px,82%);
     border-left:1px solid var(--line);background:var(--grain),linear-gradient(#e7ecdf,transparent 165px),var(--card);box-shadow:-6px 0 20px #2439300c}
   #panel.open{display:block}
@@ -312,105 +318,190 @@
     .grp{margin-bottom:12px}
     #pathBox,#relBox{padding-bottom:10px}
   }
-  @media(max-width:900px){
-    .bamboo{width:min(39%,22vh,240px);opacity:.42}
-    .river{width:min(44%,20vh,260px);bottom:46px;opacity:.5}
-    #stage:has(.graph-with-sheet) .river{display:none}
-    body{display:flex;flex-direction:column}
+  @media(max-width:900px),(max-width:1024px) and (max-height:500px) and (pointer:coarse){
+    :root{--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--gutter:14px}
+    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+    body{display:flex;flex-direction:column;height:min(100dvh,var(--keyboard-height,100dvh));
+      padding:env(safe-area-inset-top,0px) var(--safe-r) 0 var(--safe-l);overscroll-behavior:none}
+    body.keyboard nav{display:none}
+    button,.tag,.relgh,.nm,.sect h4{touch-action:manipulation}
+    button:active,.tag:active,.relgh:active{filter:brightness(.94)}
     main{flex:1}
-    header{flex-wrap:wrap;gap:8px;padding:9px 15px 12px}
-    nav{order:1;align-self:stretch;gap:0;padding:0;border-top:1px solid var(--line);background:var(--card)}
-    nav button{flex:1;min-width:0;min-height:49px;font-size:14px;letter-spacing:.5px;gap:5px}
+    .bamboo{width:min(39%,22vh,240px);opacity:.42}
+    .river{width:min(44%,20vh,260px);bottom:0;opacity:.5}
+    #stage:has(.graph-with-sheet) .river{display:none}
+    header{flex:none;flex-wrap:wrap;gap:4px 8px;padding:5px var(--gutter) 10px}
+    nav{order:1;flex:none;align-self:stretch;gap:0;padding:0 0 env(safe-area-inset-bottom,0px);
+      border-top:1px solid var(--line);background:var(--card)}
+    nav button{flex:1;min-width:0;min-height:50px;font-size:14px;letter-spacing:.5px;gap:5px}
     nav .icon{width:16px;height:16px}
     nav button:first-child{flex:1.25}
     nav button.on::after{top:0;bottom:auto;left:calc(50% - 22px);right:calc(50% - 22px)}
     .book{font-size:29px}
     .seal{font-size:10px;margin:0 9px 0 4px}
     .edition{font-size:12px}
-    #menuBtn{display:flex;flex-shrink:0;min-height:36px}
+    #menuBtn{display:flex;position:relative;flex-shrink:0;justify-content:center;min-width:44px;min-height:44px;color:var(--jade);gap:5px;padding:0 4px;font-weight:600}
+    #menuBtn.filtered::after{content:"";position:absolute;top:6px;right:0;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+    #menuBtn[aria-expanded=true]{color:var(--accent)}
+    #majorQuick{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border-radius:7px;
+      border:1px solid var(--line);background:transparent;color:var(--jade);cursor:pointer;transition:background .14s,color .14s}
+    #majorQuick[aria-pressed=true]{border-color:var(--jade);background:var(--jade);color:var(--card)}
+    #majorQuick .icon{width:24px;height:24px}
+    #majorQuick[aria-pressed=true] .star{fill:currentColor}
     #mobileSearch:not(:empty){display:flex;flex:0 0 100%;align-items:center;gap:8px;min-width:0}
     #mobileSearch #personSearch{flex:1;min-width:0;margin:0}
-    #mobileSearch #q{min-height:42px;font-size:16px}
+    #mobileSearch #q{min-height:44px;font-size:16px}
     #mobileSearch #q::placeholder{font-size:13px}
-    #mobileSearch .qd-it{min-height:44px}
-    #mobileSearch .qd-meta{white-space:normal;text-align:right}
-    aside{position:absolute;left:0;top:0;bottom:0;z-index:8;height:100%;visibility:hidden;transform:translateX(-100%);
-      transition:transform .25s;box-shadow:6px 0 18px rgba(0,0,0,.08)}
+    #mobileSearch .qd-it,#mobilePath .qd-it{min-height:48px;font-size:14px;padding:8px 12px}
+    .qd-meta{font-size:12px;white-space:normal;text-align:right;max-width:52%}
+    #mobileSearch .srch,#mobilePath .pathrow .srch{position:static}
+    #mobileSearch #personSearch,#mobilePath .pathrow{position:relative}
+    #mobileSearch .qdrop{right:auto;width:calc(100vw - var(--safe-l) - var(--safe-r) - 2 * var(--gutter))}
+    #mobileSearch .qdrop,#mobilePath .qdrop{max-height:min(310px,42dvh);border-radius:6px;overscroll-behavior:contain}
+    body.keyboard :is(#mobileSearch,#mobilePath) .qdrop{max-height:min(310px,calc(var(--keyboard-height) - 76px - env(safe-area-inset-top,0px)))}
+    .shade{display:block;position:absolute;inset:0;background:#1e302f40;z-index:10;touch-action:none}
+    aside{position:absolute;inset:0 auto 0 0;z-index:11;height:100%;width:min(360px,91%);padding:12px 18px 0;
+      visibility:hidden;transform:translateX(-100%);overscroll-behavior:contain;scroll-padding-bottom:70px;
+      transition:transform .2s,visibility .2s;box-shadow:6px 0 18px #2439301a}
     aside.show{visibility:visible;transform:none}
+    aside .grp{margin-bottom:14px}
+    aside .grp h3{margin-bottom:4px}
+    .filter-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;bottom:0;
+      background:var(--card);border-top:1px solid var(--line);margin:12px -18px 0;padding:8px 16px;z-index:1}
+    #filterCount{color:var(--ink2);font-size:13px}
+    .gesture-hint{display:block}
+    #filterDone{border:0;background:var(--jade);color:var(--card);padding:0 20px;min-height:44px;border-radius:5px;font:600 15px var(--song)}
+    .display-option,.eratag,.chip,.grp-tog,.relgh{min-height:42px}
+    .display-option,.eratag,.chip{font-size:14px;align-items:center}
+    .display-option input{width:19px;height:19px;border-radius:4px}
+    .erarange input[type=number],.erarange select{min-height:44px;min-width:0;font-size:16px}
+    .erarange input[type=number]{width:70px}
+    .relgrid{gap:6px}
+    .relgh{font-size:13px}
+    .tag{display:inline-flex;gap:4px;align-items:center;justify-content:center;min-height:40px;font-size:13px;border-radius:4px}
     .stats{display:none}
     #mobileSearch #pathBox{margin:0;padding:0;border:0}
     #mobileSearch #pathBox h3{margin:0}
-    #mobileSearch .path-toggle{min-height:42px;gap:6px;font-size:13px;padding:6px 11px;letter-spacing:0}
+    #mobileSearch .path-toggle{min-height:44px;gap:6px;font-size:14px;padding:6px 11px;letter-spacing:0}
     #mobileSearch .path-toggle span{display:none}
-    #mobilePath #pathBody{position:absolute;top:54px;right:10px;z-index:9;width:min(400px,calc(100% - 20px));
-      max-height:min(calc(100% - 64px),56dvh);display:flex;flex-direction:column;padding:8px;background:var(--card);
-      border:1px solid var(--line);border-radius:2px;box-shadow:var(--shadow)}
+    #mobileSearch .path-toggle[aria-expanded=true] .icon{display:none}
+    #mobileSearch .path-toggle[aria-expanded=true] span{display:inline;font:18px/1 var(--ui)}
+    #mobilePath #pathBody{position:absolute;top:6px;right:var(--gutter);z-index:11;width:min(440px,calc(100% - 2 * var(--gutter)));
+      max-height:calc(100% - 14px);display:flex;flex-direction:column;padding:12px;background:var(--card);
+      border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
     #mobilePath .pathrow,#mobilePath .pathbtns{flex:none}
-    #mobilePath .pathrow input{min-height:38px;font-size:16px}
-    #mobilePath .pathout{min-height:0;overflow:auto;overscroll-behavior:contain}
-    #mobilePath .srch:focus-within,#mobileSearch .srch:focus-within{z-index:2}
-    #mobilePath .qdrop,#mobileSearch .qdrop{max-height:28dvh}
-    #mobilePath .qd-it{min-height:44px;flex-wrap:wrap}
+    #mobilePath .pathrow input{min-height:44px;font-size:16px}
+    #mobilePath .pathbtns button,#mobilePath #pFit{min-height:40px;border-radius:4px;font-size:13px}
+    #mobilePath .pathout{min-height:0;overflow:auto;overscroll-behavior:contain;font-size:14px;line-height:1.8}
+    #mobilePath .pstep,#mobilePath .pstep-proof{font-size:14px}
+    #mobilePath .pstep-proof .proof-source{font-size:12px}
     #mobilePath .pstep-proof-toggle{min-height:44px}
-    #stageTools{left:10px;top:10px;padding:3px}
-    #stageTools button{min-width:36px;min-height:36px;padding:4px 7px;font-size:12px}
-    aside{width:min(306px,94%);padding:14px 18px}
-    .display-option,.eratag,.chip,.grp-tog{min-height:39px}
-    .eratag{align-items:center}
-    #panel{inset:auto 0 0;width:100%;max-height:55%;border:0;border-top:1px solid var(--line);box-shadow:0 -4px 16px #26211d17}
-    #panel.expanded{height:74%;max-height:none}
-    #panel .pin{display:flex;flex-direction:column;height:auto;max-height:100%;overflow:auto;padding:10px 16px 8px}
+    #mobilePath [data-pgo]{display:inline-block;padding:5px 2px}
+    #stageTools{left:12px;top:10px;padding:0;border-radius:7px;overflow:hidden;box-shadow:var(--shadow)}
+    #stageTools button{min-width:44px;min-height:44px;padding:4px 7px;gap:4px;font-size:13px;white-space:nowrap}
+    #stageTools .icon{width:18px;height:18px}
+    #stageTools #stageToolsToggle{display:flex}
+    #stageToolsToggle .icon{width:22px;height:22px;stroke-width:1.8}
+    #stageToolsToggle[aria-expanded=false] .close-icon,
+    #stageToolsToggle[aria-expanded=true] .zoom-icon{display:none}
+    #stageToolsToggle[aria-expanded=false]+#stageActions{display:none}
+    #stageActions{box-shadow:-1px 0 var(--line2)}
+    #panel{inset:auto 0 0;width:100%;max-height:60%;border:0;border-top:1px solid #c4caba;
+      border-radius:18px 18px 0 0;box-shadow:0 -5px 20px #26352e17;overflow:hidden}
+    #panel.expanded{height:80%;max-height:none}
+    #panel .pin{display:flex;flex-direction:column;height:auto;max-height:100%;overflow:auto;padding:0 16px}
     #panel.expanded .pin{height:100%}
+    .sheet-head{position:relative;flex:none;padding-top:14px;touch-action:pan-x;user-select:none}
+    .sheet-head::before{content:"";position:absolute;width:38px;height:4px;left:calc(50% - 19px);top:7px;border-radius:2px;background:#a6b6a9}
     #panel .phead{padding-right:42px}
-    #panel .pname{font-size:26px}
-    #panel .phead .ploc,#panel .phead .ptree,#panel:not(.expanded) #personDetails{display:none}
-    #panel .close{width:40px;height:40px;top:2px;right:7px}
-    #panel .pmeta{margin:2px 0;font-size:13px}
+    #panel .pname{font-size:27px}
+    #panel .phead .ploc,#panel .phead .ptree,#panel:not(.expanded) #personDetails>:not(.pmeta,.pfilter-note){display:none}
+    #panel .close{width:44px;height:44px;top:6px;right:0;font-size:23px}
+    #panel .pback{min-height:36px;margin:0;font-size:14px}
+    #panel .pmeta{margin:4px 0;font-size:14px;line-height:1.65}
     #panel:not(.expanded) .pmeta .full-meta{display:none}
-    #panel .sheet-toggle{display:block;align-self:flex-start;flex:none;padding:6px 0;min-height:36px;background:none;border:0;color:var(--accent);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
+    #panel .sheet-toggle{display:flex;flex:none;align-items:center;justify-content:center;gap:10px;width:100%;padding:6px 0;
+      min-height:44px;background:none;border:0;color:var(--accent);font:600 14px var(--ui);cursor:pointer}
+    #panel:not(.expanded) .sheet-toggle{order:2}
+    .sheet-toggle::before,.sheet-toggle::after{content:"";flex:1;height:1px;background:var(--line)}
     #personDetails{overflow-y:auto;overscroll-behavior:contain;min-height:0}
-    #personDetails .pqbox{top:0}
-    .graph-with-sheet #legend{display:none}
-    .sheet-tree{display:inline-block;margin:6px 0}
-    aside{z-index:10}
-    #legend{bottom:10px;width:max-content;max-width:calc(100% - 20px);flex-wrap:wrap;justify-content:center;
-      gap:4px 10px;font-size:11px;padding:7px 10px}
+    #panel.expanded #personDetails{display:flex;flex-direction:column;padding-bottom:14px}
+    #personDetails>*{flex:none}
+    #personDetails .pqbox{order:-1;top:0;margin-top:0;padding-top:4px}
+    #personDetails .sheet-tree{align-self:flex-start}
+    #panel.expanded #personDetails.searching>:not(.pqbox,.sect,.phid,.no-match){display:none}
+    .no-match{font-size:14px;text-align:center;color:var(--muted)}
+    #graphView:has(#panel.expanded) #stageTools{display:none}
+    #pq,.treetop input[type=search]{min-height:44px;font-size:16px;width:100%}
+    #personDetails .sect h4{min-height:42px;margin:0;padding:4px 0}
+    .rl .source{font-size:12px}
+    .rl .q{font-size:16px}
+    #graphView.graph-with-sheet #legend{display:none}
+    .sheet-tree,.phid button{display:inline-block;margin:4px 0;min-height:40px;font-size:13px}
+    #legend{bottom:10px;width:max-content;max-width:calc(100% - 20px);display:grid;grid-template-columns:repeat(3,auto);
+      gap:6px 12px;font-size:12px;padding:0 14px 12px;border-radius:8px}
+    #legend.coll{display:flex;padding:0 0 0 14px}
+    #mobileScope{display:block;grid-column:span 2;font-size:13px;color:var(--ink2)}
+    #legTog{height:44px;font-size:13px;color:var(--jade);font-weight:600;text-align:right}
+    #legend.coll #legTog{margin-left:12px;padding:0 14px;border-left:1px solid var(--line2)}
     #legend span{white-space:nowrap}
-    #treeWrap,#aboutWrap{padding:16px 12px}
+    #treeWrap,#aboutWrap{padding:16px var(--gutter)}
+    #treeWrap{padding-top:0;scroll-padding-top:130px}
+    .treetop{position:sticky;top:0;z-index:1;background:var(--paper);padding:10px 0 8px;gap:6px;border-bottom:1px solid var(--line)}
+    .treetop input[type=search]{flex:1;min-width:0}
+    .treetop input::placeholder{font-size:13px}
+    #treeJump{display:block;min-height:44px;width:34%;font:16px var(--ui);color:var(--jade);border:1px solid var(--line);border-radius:5px;background:var(--card)}
+    #treeHint{width:100%}
+    .treenav{display:none}
     .families{gap:24px}
-    .fam{padding:0 6px}
-    .fam ul{padding-left:10px}
+    .fam{padding:0 2px}
+    .fam ul{padding-left:6px}
     .fam li{white-space:normal;overflow-wrap:anywhere}
+    .fam li::before{top:21px}
+    .fam .nm{display:inline-block;line-height:38px;font-size:17px}
+    .fam .tag2,.fam .sp{font-size:13px}
     .about-card{padding:8px 6px}
     .about-stats{grid-template-columns:repeat(2,1fr)}
+    body.keyboard:has(#pq:focus) #panel{height:100%}
+    body.keyboard:has(#pq:focus) :is(.sheet-head,.sheet-toggle){display:none!important}
+    body.keyboard:has(#pq:focus) #personDetails .pqbox{padding-right:0}
+    body.keyboard:has(#treeQ:focus,#pq:focus,#mobilePath :focus,.erarange :focus) header{display:none}
+    body.keyboard:has(#mobileSearch :focus) :is(h1,#menuBtn,#majorQuick){display:none}
   }
   @media(max-width:359px){
-    .path-toggle .icon,nav .icon{display:none}
+    :root{--gutter:10px}
+    .book{font-size:25px}
+    #menuBtn .icon,.path-toggle .icon,nav .icon{display:none}
     nav button{font-size:13px;letter-spacing:0}
     #mobileSearch #q{padding-left:30px}
     #mobileSearch .srch>.icon{left:7px}
   }
-  @media(min-width:568px) and (max-width:900px) and (max-height:500px){
+  @media(min-width:568px) and (max-width:900px) and (max-height:500px),(min-width:901px) and (max-width:1024px) and (max-height:500px) and (pointer:coarse){
     .bamboo{width:19%;opacity:.3}
     .river{width:min(22%,33vh);bottom:0}
-    header{padding:4px 8px 8px}
+    :root{--gutter:10px}
+    header{padding:5px var(--gutter)}
+    nav button{min-height:42px}
     .book{font-size:25px}
     #mobileSearch:not(:empty){flex:1}
+    #mobileSearch .qdrop{width:100%;min-width:min(260px,48vw)}
     .edition,.path-toggle .icon{display:none}
     #stageTools{top:6px;left:8px;padding:1px}
-    #stageTools button{min-height:32px}
-    #legend{right:6px;bottom:4px;left:auto;transform:none;font-size:10px;padding:4px 8px}
-    #mobilePath #pathBody{top:10px;width:min(400px,calc(100% - 220px));max-height:calc(100% - 20px)}
-    #panel{inset:0 0 auto auto;width:clamp(228px,38vw,310px);max-height:100%;border-top:0;border-left:1px solid var(--line)}
+    #stageTools button{min-height:38px}
+    #legend{right:8px;bottom:6px;left:auto;transform:none}
+    #legTog{height:38px}
+    #panel{inset:0 0 auto auto;width:clamp(240px,40vw,340px);max-height:100%;border-radius:0;border-top:0;border-left:1px solid var(--line)}
     #panel.expanded{height:100%}
-    #panel .pin{display:block;padding:8px 12px}
-    #panel #personDetails{overflow:visible}
-    #panel .phead{padding-right:0}
-    #panel .close{float:right;position:sticky;top:0;right:0;background:var(--card);width:32px;height:32px;z-index:4}
-    #panel #personDetails .pqbox{top:-8px;padding-right:32px}
+    #panel .pin{padding:8px 12px}
+    #graphView:has(#panel.expanded) #stageTools{display:flex}
+    .sheet-head{position:static;touch-action:auto;user-select:auto;padding:0}
+    .sheet-head::before{display:none}
+    #panel .phead{padding-right:32px}
+    #panel .close{top:0;right:0;width:40px;height:40px;z-index:4}
     #panel .pname{font-size:21px}
     #panel .pmeta{font-size:12px;line-height:1.5}
-    #panel .sheet-toggle{min-height:32px}
+    #panel .sheet-toggle{min-height:40px}
+    #panel .pback{min-height:30px}
   }
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
   @media(forced-colors:active){.display-option input{appearance:auto}}
@@ -421,6 +512,12 @@
   <h1><span class="book">三国演义</span><span class="seal">毛本</span><span class="edition">罗贯中 著</span></h1>
   <button id="menuBtn" type="button" aria-controls="side" aria-expanded="false">
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h10m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>筛选
+  </button>
+  <button type="button" id="majorQuick" class="mobile-only" aria-pressed="true" aria-label="已启用仅主要人物，点击显示全部人物" title="切换主要人物筛选">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="8.5" cy="7" r="4"/><path d="M2 21v-1.5a5 5 0 0 1 5-5h2.5"/>
+      <path class="star" d="M17.5 10.5l1.7 3.5 3.8.5-2.75 2.7.65 3.8-3.4-1.8-3.4 1.8.65-3.8-2.75-2.7 3.8-.5Z"/>
+    </svg>
   </button>
   <div class="stats" id="stats"></div>
   <div id="mobileSearch"></div>
@@ -434,6 +531,7 @@
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15M5.5 8q2-.1 3.5.6M5.5 12q2-.1 3.5.6M18.5 8q-2-.1-3.5.6M18.5 12q-2-.1-3.5.6"/></svg>数据说明</button>
 </nav>
 <main>
+  <div id="filterShade" class="mobile-only shade" hidden></div>
   <aside id="side">
     <div class="grp" id="personSearch">
       <div class="srch">
@@ -475,8 +573,8 @@
       <div class="eragrid" id="eraGrid"></div>
       <div class="eracust" id="eraCust">
         <div class="erarange">
-          <span>第</span><input type="number" id="eraMinIn" min="1" max="120" value="1">
-          <span>–</span><input type="number" id="eraMaxIn" min="1" max="120" value="120"><span>回</span>
+          <span>第</span><input type="number" inputmode="numeric" aria-label="起始回目" id="eraMinIn" min="1" max="120" value="1">
+          <span>–</span><input type="number" inputmode="numeric" aria-label="结束回目" id="eraMaxIn" min="1" max="120" value="120"><span>回</span>
         </div>
         <div class="erarange">
           <select id="battleSel" aria-label="经典战役快捷选择">
@@ -500,7 +598,11 @@
         <div id="relgrid"></div>
       </div>
     </div>
-    <div class="guide hint">点按人物查看关系，拖动固定，双击复位。拖动画布平移，滚轮或双指缩放。</div>
+    <div class="guide hint">点按人物查看关系，拖动固定，双击复位。拖动画布平移，滚轮或双指缩放。<span class="mobile-only gesture-hint">选中人物后，长按关联人物可预览关系。竖屏时，上下滑动人名可展开或收起详情。</span></div>
+    <div class="mobile-only filter-actions">
+      <span id="filterCount" aria-live="polite"></span>
+      <button type="button" id="filterDone">完成</button>
+    </div>
   </aside>
 
   <div id="stage">
@@ -574,13 +676,22 @@
     <div id="graphView">
       <canvas id="edges" aria-hidden="true"></canvas>
       <canvas id="cv" style="touch-action:none"></canvas>
-      <div id="stageTools" aria-label="画布视图控制">
-        <button type="button" id="zoomInBtn" title="放大" aria-label="放大"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h16M10 2v16"/></svg></button>
-        <button type="button" id="zoomOutBtn" title="缩小" aria-label="缩小"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h16"/></svg></button>
-        <button type="button" id="stageFitBtn" title="全览视野"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg>全览</button>
-        <button type="button" id="resetBtn" title="解除固定并重置节点位置"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 3v5h5M2 8a8 8 0 1 1 1 6"/></svg>重置位置</button>
+      <div id="stageTools" role="group" aria-label="画布视图控制">
+        <button type="button" id="stageToolsToggle" aria-label="缩放、全览与重置位置" aria-expanded="false" aria-controls="stageActions">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <g class="zoom-icon"><circle cx="10" cy="10" r="8"/><path d="M16 16l6 6M7 8h6M10 5v6M7 14h6"/></g>
+            <path class="close-icon" d="M5 5l14 14M19 5L5 19"/>
+          </svg>
+        </button>
+        <div id="stageActions">
+          <button type="button" id="zoomInBtn" title="放大" aria-label="放大"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h16M10 2v16"/></svg></button>
+          <button type="button" id="zoomOutBtn" title="缩小" aria-label="缩小"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h16"/></svg></button>
+          <button type="button" id="stageFitBtn" title="全览视野"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg>全览</button>
+          <button type="button" id="resetBtn" title="解除固定并重置节点位置"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 3v5h5M2 8a8 8 0 1 1 1 6"/></svg>重置位置</button>
+        </div>
       </div>
       <div id="legend">
+        <div class="mobile-only" id="mobileScope"></div>
         <button type="button" id="legTog" title="收起或展开图例" aria-expanded="true">图例 ▾</button>
         <span><i style="width:14px;height:1.5px;background:var(--muted)"></i>亲缘/合作</span>
         <span><i style="width:16px;border-top:1.5px dashed var(--s)"></i>敌对/仇杀</span>
@@ -592,6 +703,7 @@
       <div id="tip"></div>
       <div id="empty">没有符合条件的人物</div>
       <div id="panel" role="region" aria-label="人物详情"><div class="pin" id="pin"></div></div>
+      <div id="pathShade" class="mobile-only shade" hidden></div>
       <div id="mobilePath"></div>
     </div>
     <div id="treeWrap" tabindex="-1" aria-label="主要家族谱系" hidden></div>
@@ -616,7 +728,7 @@ const song = palette.getPropertyValue('--song').trim();
 const groupColors = {'曹魏':'--w','蜀汉':'--s','东吴':'--e','司马氏':'--j','汉室':'--h','群雄':'--q','其他':'--o'};
 const GCOLOR = Object.fromEntries(GROUPS.map(g=>[g,palette.getPropertyValue(groupColors[g]).trim()]));
 const RELS = ['夫妻','父子','母子','父女','母女','兄弟','姐妹','兄妹','叔侄','祖孙','姻亲','同宗',
-  '收养','结义','师徒','主臣','举荐','同盟','敌对','仇杀','降附','同僚','部曲','祖裔','义亲','继母子','姊弟','友人','私通','医治','劝降','礼遇','维护','出使','亲信','委托','称臣','密议'];
+  '收养','结义','师徒','主臣','举荐','同盟','敌对','仇杀','降附','同僚','部曲','祖裔','义亲','继母子','姊弟','友人','私通','医治','劝降','礼遇','维护','出使','亲信','委托','称臣','密议','进谏'];
 
 const calcRadius = deg => 3.0 + 1.30 * Math.sqrt(Math.max(0, deg));
 const nodes = DATA.persons.map((p,i) => {
@@ -686,11 +798,11 @@ const EDGE_PAD = 128;
 let edgeView = null;
 let W=0,H=0,DPR=Math.min(2,window.devicePixelRatio||1);
 let view={x:0,y:0,k:1};
-const narrowLayout = window.matchMedia('(max-width: 900px)');
-const sideSheet = window.matchMedia('(min-width:568px) and (max-width:900px) and (max-height:500px)');
+const phoneLandscape = '(max-width:1024px) and (max-height:500px) and (pointer:coarse)';
+const narrowLayout = window.matchMedia('(max-width:900px),' + phoneLandscape);
+const sideSheet = window.matchMedia('(min-width:568px) and (max-width:900px) and (max-height:500px),(min-width:901px) and ' + phoneLandscape);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-let focusPreference = null;
-let sel=null, hover=-1, hoverEdge=-1, showAllLabels=false, focusOnly=narrowLayout.matches, majorOnly=true, qFiltering=false;
+let sel=null, hover=-1, hoverEdge=-1, showAllLabels=false, focusOnly=false, majorOnly=true, qFiltering=false;
 const MAJOR_DEG = 10, STAGE_MAJOR_DEG = 3;const groupOn = new Set(GROUPS);
 const relOn = new Set(RELS);
 let eraMin = 1, eraMax = 120, hideDead = false;
@@ -905,7 +1017,7 @@ const REP = 5600, LINK_K = 0.013, DAMP = 0.85, ANCH = 0.028;
 const GDIST = {夫妻:52,父子:64,母子:64,父女:64,母女:64,继母子:64,兄弟:56,姐妹:56,兄妹:56,姊弟:56,
   叔侄:62,祖孙:62,祖裔:68,姻亲:70,同宗:72,收养:62,义亲:54,结义:50,师徒:58,友人:60,
   主臣:76,举荐:66,亲信:66,维护:64,礼遇:68,医治:66,劝降:76,出使:74,同盟:74,同僚:72,委托:68,称臣:76,密议:74,
-  部曲:72,降附:72,敌对:94,仇杀:94};
+  部曲:72,进谏:72,降附:72,敌对:94,仇杀:94};
 
 const HASH_MASK = 4095;
 const cellHead = new Int32Array(4096);
@@ -914,6 +1026,7 @@ const cellGx = new Int32Array(nodes.length);
 const cellGy = new Int32Array(nodes.length);
 let simTime = 0, stepsLeft = 0;
 let visibleOrder = [], selectedNbr = new Set();
+let compactView = false, radialFocus = false;
 const visibleLinks = [], springs = [], layoutNodes = [], leaves = [];
 const edgeBuckets = new Map();
 
@@ -955,6 +1068,7 @@ function indexVisibleGraph(){
 }
 
 function tick(){
+  if(radialFocus) return;
   const cell = 160, maxD2 = cell*cell;
   cellHead.fill(-1);
   for(const i of layoutNodes){
@@ -1180,8 +1294,12 @@ function drawBaseEdges(focusN){
     // 大批交叉连线超过一个设备像素时，软件光栅化很慢。细线用透明度补偿。
     const weight = dim ? 0.5 : (man ? 1.05 : 0.8);
     const width = Math.min(1, weight);
-    const alpha = dim ? 0.03 : focusN!=null ? 0.44 : sel!=null ? (sameGrp ? 0.34 : 0.2)
-                  : sparse ? (sameGrp ? 0.4 : 0.22) : (sameGrp ? 0.19 : 0.075);
+    let alpha;
+    if(dim) alpha = compactView ? 0.14 : 0.03;
+    else if(focusN!=null || (compactView && sel!=null)) alpha = 0.44;
+    else if(sel!=null) alpha = sameGrp ? 0.34 : 0.2;
+    else if(sparse) alpha = sameGrp ? 0.4 : 0.22;
+    else alpha = sameGrp ? 0.19 : 0.075;
     const opacity = alpha * weight/width;
     g.strokeStyle = isKill ? `rgba(171,81,66,${opacity})` : `rgba(68,84,81,${opacity})`;
     g.lineWidth = width;
@@ -1193,7 +1311,7 @@ function drawBaseEdges(focusN){
 function markLabels(nbrSel){
   if(showAllLabels) return;
   lblMask.fill(0);
-  if(sel==null && !pathNodes.size){
+  if((sel==null || compactView) && !pathNodes.size){
     let count = Math.min(70, Math.max(36, Math.round(W*H/16500)));
     for(let k=visibleOrder.length-1;k>=0 && count;k--){
       const i = visibleOrder[k];
@@ -1507,6 +1625,12 @@ function advanceDrift(dt, dense){
 }
 
 function animateViewTo(tx, ty, tk, dur = 480){
+  if(reducedMotion.matches){
+    camAnim = null;
+    view = {x:tx, y:ty, k:tk};
+    scheduleDraw();
+    return;
+  }
   camAnim = { sx: view.x, sy: view.y, sk: view.k, tx, ty, tk, t0: performance.now(), dur };
   scheduleDraw();
 }
@@ -1574,7 +1698,41 @@ const ptrs = new Map();
 let wheelTimer = 0;
 let dragMoved=false, dragNode=-1, tapNode=-1, dragWasFixed=false, dragOffX=0, dragOffY=0, lastX=0, lastY=0, pinchDist=0;
 let lastTouchTap = null;
+// 长按关联人物时保留当前选中项，松手、拖动或开始双指缩放即结束预览。
+let previewTimer = 0, previewing = false;
+function stopPreview(){
+  clearTimeout(previewTimer);
+  if(!previewing) return;
+  previewing = false;
+  const tip = document.getElementById('tip');
+  tip.style.opacity = 0;
+  tip.style.removeProperty('max-width');
+  tip.classList.remove('touch-preview');
+  hover = -1;
+  scheduleDraw();
+}
+function previewRelations(from,to,y){
+  if(from!==sel || !visible[to]) return;
+  const rels = adj[from].map(li=>links[li]).filter(l=>(l.s===to || l.t===to) && linkActive(l));
+  if(!rels.length) return;
+  const tip = document.getElementById('tip'), panel = document.getElementById('panel');
+  const right = W-(sideSheet.matches ? panel.offsetWidth : 0);
+  const bottom = H-(sideSheet.matches ? 0 : panel.offsetHeight);
+  tip.innerHTML = rels.slice(0,3).map(l=>{
+    const proof = proofForEra(l) || l.proof, arrow = l.dir ? ' → ' : ' — ';
+    return `<div>${esc(nodes[l.s].name)}${arrow}<b>${esc(l.rel)}</b>${arrow}${esc(nodes[l.t].name)} <span class="tip-rel-ch">第${proof.ch}回</span></div>`;
+  }).join('') + (rels.length>3 ? `<div class="tip-sub">另有 ${rels.length-3} 条关系</div>` : '');
+  tip.classList.add('touch-preview');
+  tip.style.maxWidth = Math.min(330,right-16)+'px';
+  const top = y>bottom/2 ? 8 : Math.max(8,bottom-tip.offsetHeight-8);
+  tip.style.transform = `translate(${(right-tip.offsetWidth)/2}px,${top}px)`;
+  tip.style.opacity = 1;
+  previewing = true;
+  hover = to;
+  scheduleDraw();
+}
 cv.addEventListener('pointerdown', e=>{
+  stopPreview();
   camAnim = null;
   if(edgeView && edgeView.k!==view.k) scheduleDraw();
   ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
@@ -1585,6 +1743,10 @@ cv.addEventListener('pointerdown', e=>{
     const mx = e.clientX-rect.left, my = e.clientY-rect.top;
     const hit = pick(mx, my);
     tapNode = e.pointerType === 'mouse' ? hit : pick(mx, my, true);
+    if(e.pointerType==='touch' && narrowLayout.matches && sel!=null && tapNode!==sel && selectedNbr.has(tapNode)
+       && !document.getElementById('panel').classList.contains('expanded')){
+      previewTimer = setTimeout(previewRelations,380,sel,tapNode,my);
+    }
     dragNode = hit === tapNode ? hit : -1;
     if(dragNode>=0){
       const n = nodes[hit];
@@ -1606,12 +1768,14 @@ cv.addEventListener('pointerdown', e=>{
 cv.addEventListener('pointermove', e=>{
   const rect = cv.getBoundingClientRect();
   const mx = e.clientX-rect.left, my = e.clientY-rect.top;
-  if(ptrs.has(e.pointerId)){
+  const prev = ptrs.get(e.pointerId);
+  if(prev){
     ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
     if(ptrs.size===1){
       const dx = e.clientX-lastX, dy = e.clientY-lastY;
       const dragThreshold = e.pointerType === 'mouse' ? 3 : 8;
       if(!dragMoved && Math.hypot(dx,dy) <= dragThreshold) return;
+      if(!dragMoved) stopPreview();
       dragMoved = true;
       lastTouchTap = null;
       if(dragNode>=0){
@@ -1634,7 +1798,7 @@ cv.addEventListener('pointermove', e=>{
       const d = Math.hypot(a.x-b.x, a.y-b.y);
       if(pinchDist>0 && d>0){
         const cx = (a.x+b.x)/2 - rect.left, cy = (a.y+b.y)/2 - rect.top;
-        const [wx,wy] = toWorld(cx,cy);
+        const [wx,wy] = toWorld(cx+(prev.x-e.clientX)/2,cy+(prev.y-e.clientY)/2);
         view.k = Math.min(3.2, Math.max(0.15, view.k * (d/pinchDist)));
         const [wx2,wy2] = toWorld(cx,cy);
         view.x += wx2-wx; view.y += wy2-wy;
@@ -1700,6 +1864,8 @@ cv.addEventListener('pointerleave', ()=>{
 });
 function endPtr(e){
   if(!ptrs.has(e.pointerId)) return;
+  const wasPreview = previewing;
+  stopPreview();
   const wasSingle = ptrs.size===1;
   ptrs.delete(e.pointerId);
   if(ptrs.size===1){
@@ -1717,7 +1883,7 @@ function endPtr(e){
         wakeSim(24);
       }
     }
-    if(wasSingle && !dragMoved && e.type === 'pointerup'){
+    if(wasSingle && !dragMoved && !wasPreview && e.type === 'pointerup'){
       if(e.pointerType === 'touch'){
         const tap = {node:tapNode, time:e.timeStamp, x:e.clientX, y:e.clientY};
         if(lastTouchTap && tap.node === lastTouchTap.node && tap.time-lastTouchTap.time < 320 &&
@@ -1734,7 +1900,7 @@ function endPtr(e){
 cv.addEventListener('pointerup', endPtr);
 cv.addEventListener('pointercancel', endPtr);
 // 触屏点选由 pointerup 处理，阻止浏览器再点击刚打开的详情面板。
-cv.addEventListener('touchend', e=>e.preventDefault(), {passive:false});
+cv.addEventListener('touchend', e=>{ if(e.cancelable) e.preventDefault(); }, {passive:false});
 cv.addEventListener('dblclick', e=>{
   const rect = cv.getBoundingClientRect();
   resetNodeOrView(pick(e.clientX-rect.left, e.clientY-rect.top));
@@ -1746,7 +1912,8 @@ function resetNodeOrView(hit){
     n.fixed = false;
     if(n.host>=0 && n.origOffx!=null){ n.offx = n.origOffx; n.offy = n.origOffy; }
     pulseCluster(hit, 0.055, 0.6);
-    wakeSim(48);
+    if(radialFocus) centerOn(sel);
+    else wakeSim(48);
   }
 }
 cv.addEventListener('wheel', e=>{
@@ -1802,7 +1969,8 @@ function pick(mx,my,tap=false){
       if(mx>=bxArr[k] && mx<=bxArr[k]+bwArr[k] && my>=byArr[k] && my<=byArr[k]+bhArr[k]) return i;
     }
   }
-  let nearby = -1, nearest = 14*14;
+  const reach = tap && narrowLayout.matches && visibleOrder.length<=20 ? 21 : 14;
+  let nearby = -1, nearest = reach*reach;
   for(let k=visibleOrder.length-1;k>=0;k--){
     const i = visibleOrder[k];
     if(nbr && !nbr.has(i)) continue;
@@ -1844,7 +2012,7 @@ function ensureVisible(i){
 const REL_GROUPS = [
   ['家族亲缘', ['夫妻','父子','母子','父女','母女','继母子','兄弟','姐妹','兄妹','姊弟','叔侄','祖孙','祖裔','姻亲','同宗','收养','义亲']],
   ['师友私交', ['结义','师徒','友人','举荐','礼遇','维护','医治','私通','委托']],
-  ['阵营从属', ['主臣','部曲','亲信','同僚','同盟','降附','劝降','出使','称臣','密议']],
+  ['阵营从属', ['主臣','部曲','亲信','同僚','进谏','同盟','降附','劝降','出使','称臣','密议']],
   ['敌对仇杀', ['敌对','仇杀']],
 ];
 const REL_CAT = {}, REL_ORD = {};
@@ -1915,7 +2083,7 @@ function select(i, pushHist, reveal=true){
   const makeSect = (title, arr, showOutOfEra=false) => arr.length ? `<div class="sect" data-tot="${arr.length}"><h4><span>${title}（<b class="scnt">${arr.length}</b>）</span><span class="stog">收起</span></h4><div class="rls">${arr.map(item=>row(item, showOutOfEra)).join('')}</div></div>` : '';
   const sects = REL_GROUPS.map(([title], gi)=>makeSect(title, buckets[gi])).join('') + makeSect('其他关系', extraCat);
   const shownTotal = buckets.reduce((s,a)=>s+a.length,0) + extraCat.length;
-  const pqBox = (shownTotal > 6 || adj[i].length > 6) ? `<div class="pqbox"><input type="search" id="pq" autocomplete="off" placeholder="${publicDemo ? '搜关系人、类型或回目' : '搜关系人、类型、回目或引文'}"></div>` : '';
+  const pqBox = (shownTotal > 6 || adj[i].length > 6) ? `<div class="pqbox"><input type="search" id="pq" autocomplete="off" aria-label="在人物关系中搜索" placeholder="${publicDemo ? '搜关系人、类型或回目' : '搜关系人、类型、回目或引文'}"></div>` : '';
   const hidBlock = hidItems.length ? `
     <div class="phid">
       <span>另有 ${hidItems.length} 条关系被当前筛选或回目隐藏</span>
@@ -1950,17 +2118,21 @@ function select(i, pushHist, reveal=true){
   }
   const pin = document.getElementById('pin');
   pin.innerHTML = `
+    <div class="sheet-head">
     <button class="close" id="pclose" aria-label="关闭人物详情">×</button>
     ${backBtn}
     <div class="phead"><h2 class="pname">${esc(n.name)}</h2>${ziTag}<button class="ploc" id="ploc" title="居中定位此节点">定位</button>${treeBtn}</div>
+    </div>
+    <button type="button" class="sheet-toggle" aria-controls="personDetails"></button>
+    <div id="personDetails">
     <div class="pmeta">
       <span class="pbadge" style="--faction:${GCOLOR[curG]}">${esc(curG)}</span>${gDiff}
       <span class="full-meta">${spanTxt} · </span>${esc(n.note || '')}<span class="full-meta"> · ${n.deg} 条关系${deadTag}</span>
     </div>
     ${nodeAllowedInEra(i) ? '' : `<p class="pfilter-note">${n.death < eraMin ? '此人物在所选回目之前已故，当期关系已隐藏。' : `此人物第 ${n.death} 回追述已故，当期关系已隐藏。`}</p>`}
-    <button type="button" class="sheet-toggle" aria-controls="personDetails"></button>
-    <div id="personDetails">${aliasHtml}${trInfo ? `<button class="ptree sheet-tree" type="button">谱系·${esc(trInfo.title)}</button>` : ''}
-    ${deathHtml}${histHtml}${pqBox}${sects}${hidBlock}</div>`;
+    ${aliasHtml}${trInfo ? `<button class="ptree sheet-tree" type="button">谱系·${esc(trInfo.title)}</button>` : ''}
+    ${deathHtml}${histHtml}${pqBox}${sects}${hidBlock}
+    <p class="no-match hint" hidden>没有匹配的关系</p></div>`;
   const toggle = pin.querySelector('.sheet-toggle');
   const syncSheet = ()=>{
     const expanded = panel.classList.contains('expanded');
@@ -1968,10 +2140,29 @@ function select(i, pushHist, reveal=true){
     toggle.textContent = expanded ? '收起详情 ▾' : `查看关系与${publicDemo ? '出处' : '引文'}（${shownTotal}） ▴`;
   };
   syncSheet();
-  toggle.onclick = ()=>{
-    panel.classList.toggle('expanded');
+  const expandSheet = open=>{
+    panel.classList.toggle('expanded', open);
+    document.getElementById('personDetails').scrollTop = 0;
     syncSheet();
     centerOn(i);
+  };
+  toggle.onclick = ()=>expandSheet(!panel.classList.contains('expanded'));
+  // 只在卡片标题上识别纵向手势，正文保留原生滚动。
+  const head = pin.querySelector('.sheet-head');
+  let swipe = null;
+  head.onpointerdown = e=>{
+    if(!narrowLayout.matches || sideSheet.matches || e.pointerType==='mouse' ||
+       !e.isPrimary || e.target.closest('.close,.pback')) return;
+    swipe = {id:e.pointerId, x:e.clientX, y:e.clientY};
+  };
+  head.onpointercancel = ()=>{ swipe=null; };
+  head.onpointerup = e=>{
+    if(!swipe || swipe.id!==e.pointerId) return;
+    const dy = e.clientY-swipe.y, dx = e.clientX-swipe.x;
+    swipe = null;
+    if(Math.abs(dy)<34 || Math.abs(dy)<Math.abs(dx)) return;
+    if(dy>0 && !panel.classList.contains('expanded')) select(null);
+    else expandSheet(dy<0);
   };
   pin.scrollTop = 0;
   document.getElementById('pclose').onclick = ()=>select(null);
@@ -2004,6 +2195,10 @@ function select(i, pushHist, reveal=true){
   if(pqEl){
     pqEl.oninput = ()=>{
       const kw = pqEl.value.trim();
+      const details = document.getElementById('personDetails');
+      details.classList.toggle('searching',!!kw);
+      if(narrowLayout.matches) details.scrollTop=0;
+      let hits = 0;
       document.querySelectorAll('#pin .sect').forEach(sec=>{
         let m = 0;
         sec.querySelectorAll('.rl').forEach(b=>{
@@ -2012,10 +2207,12 @@ function select(i, pushHist, reveal=true){
           if(ok) m++;
         });
         sec.style.display = (!kw || m) ? '' : 'none';
+        hits += m;
         const cntEl = sec.querySelector('.scnt');
         if(cntEl) cntEl.textContent = kw ? `${m}/${sec.dataset.tot}` : sec.dataset.tot;
         if(kw && m){ sec.classList.remove('coll'); sec.querySelector('.stog').textContent = '收起'; }
       });
+      details.querySelector('.no-match').hidden = !kw || !!hits;
     };
     pqEl.addEventListener('keydown', e=>{
       if(e.key !== 'Escape') return;
@@ -2030,7 +2227,7 @@ function select(i, pushHist, reveal=true){
   document.querySelectorAll('#pin .rl').forEach(b=>{
     b.onclick = ()=>{ const j = idIdx.get(b.dataset.go); if(j!=null) select(j, true); };
   });
-  if(changed && narrowLayout.matches) centerOn(i);
+  if(narrowLayout.matches) centerOn(i);
 }
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -2038,31 +2235,46 @@ const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&
 
 
 function setFiltersOpen(open){
+  if(open) setPathOpen(false);
+  document.getElementById('filterShade').hidden = !open;
   document.getElementById('side').classList.toggle('show', open);
   document.getElementById('menuBtn').setAttribute('aria-expanded', String(open));
 }
 
-function placePersonSearch(){
+function placeGraphControls(){
   const container = document.getElementById(narrowLayout.matches ? 'mobileSearch' : 'side');
   const pathBox = document.getElementById('pathBox');
   container.prepend(document.getElementById('personSearch'), pathBox);
   const pathContainer = narrowLayout.matches ? document.getElementById('mobilePath') : pathBox;
   pathContainer.append(document.getElementById('pathBody'));
   setFiltersOpen(false);
+  setPathOpen(false);
+  setLegendOpen(!narrowLayout.matches);
+}
+
+function setLegendOpen(open){
+  const legend = document.getElementById('legend'), btn = document.getElementById('legTog');
+  legend.classList.toggle('coll', !open);
+  btn.setAttribute('aria-expanded',String(open));
+  btn.textContent = open ? '图例 ▾' : '图例 ▴';
 }
 
 function setPathOpen(open){
+  if(open && narrowLayout.matches) setFiltersOpen(false);
+  document.getElementById('pathShade').hidden = !open || !narrowLayout.matches;
   const box = document.getElementById('pathBox');
   box.classList.toggle('coll', !open);
   document.getElementById('pathBody').hidden = !open;
   const toggle = box.querySelector('.path-toggle');
   toggle.setAttribute('aria-expanded', String(open));
-  toggle.querySelector('span').textContent = open ? '−' : '+';
+  toggle.querySelector('span').textContent = open ? (narrowLayout.matches ? '×' : '−') : '+';
 }
 
 function buildSide(){
   const pathToggle = document.querySelector('.path-toggle');
   pathToggle.onclick = ()=>setPathOpen(pathToggle.getAttribute('aria-expanded') !== 'true');
+  document.getElementById('pathShade').onclick = ()=>setPathOpen(false);
+  document.getElementById('filterShade').onclick = document.getElementById('filterDone').onclick = ()=>setFiltersOpen(false);
   document.querySelectorAll('.grp-tog').forEach(h=>{
     h.onclick = ()=>{
       const grp = h.closest('.grp');
@@ -2074,13 +2286,16 @@ function buildSide(){
     };
   });
   const leg = document.getElementById('legend'), legTog = document.getElementById('legTog');
-  if(leg && legTog){
-    legTog.onclick = ()=>{
-      leg.classList.toggle('coll');
-      legTog.setAttribute('aria-expanded',String(!leg.classList.contains('coll')));
-      legTog.textContent = leg.classList.contains('coll') ? '图例 ▴' : '图例 ▾';
-    };
-  }
+  legTog.onclick = ()=>setLegendOpen(leg.classList.contains('coll'));
+  const tools = document.getElementById('stageTools');
+  const toolsToggle = document.getElementById('stageToolsToggle');
+  const toolsOpen = ()=>toolsToggle.getAttribute('aria-expanded') === 'true';
+  const collapseTools = ()=>toolsToggle.setAttribute('aria-expanded', 'false');
+  toolsToggle.onclick = ()=>toolsToggle.setAttribute('aria-expanded', String(!toolsOpen()));
+  document.addEventListener('pointerdown', e=>{
+    if(toolsOpen() && !tools.contains(e.target)) collapseTools();
+  });
+  narrowLayout.addEventListener('change', collapseTools);
   const gc = document.getElementById('groups');
   const cnt = {};
   nodes.forEach(n=>cnt[n.group]=(cnt[n.group]||0)+1);
@@ -2142,18 +2357,25 @@ function buildSide(){
   };
   document.getElementById('major').onchange = e=>{
     majorOnly = e.target.checked;
+    syncMajorQuick();
     applyFilter();
     if(sel!=null) centerOn(sel);
     else fitView(true);
   };
+  document.getElementById('majorQuick').onclick = ()=>{
+    const major = document.getElementById('major');
+    major.checked = !major.checked;
+    major.dispatchEvent(new Event('change', {bubbles:true}));
+  };
   document.getElementById('lab').onchange = e=>{
     showAllLabels = e.target.checked;
+    updateFilterIndicator();
     scheduleDraw();
   };
   const focusCheck = document.getElementById('focusBtn');
   focusCheck.checked = focusOnly;
   focusCheck.onchange = e=>{
-    focusPreference = focusOnly = e.target.checked;
+    focusOnly = e.target.checked;
     qFiltering = false;
     applyFilter();
     if(sel!=null) centerOn(sel);
@@ -2163,8 +2385,13 @@ function buildSide(){
     fitView(true);
   };
   const zoomBy = f => {
-    const tk = Math.max(0.09, Math.min(6, (camAnim ? camAnim.tk : view.k) * f));
-    animateViewTo(view.x, view.y, tk, 220);
+    const {tx,ty,tk} = camAnim || {tx:view.x,ty:view.y,tk:view.k};
+    const k = Math.max(0.09, Math.min(6,tk*f));
+    const panel = document.getElementById('panel');
+    const shift = narrowLayout.matches ? (1/tk-1/k)/2 : 0;
+    const top = radialFocus ? tools.offsetTop + tools.offsetHeight : 0;
+    animateViewTo(tx+(sideSheet.matches ? panel.offsetWidth*shift : 0),
+      ty+((sideSheet.matches ? 0 : panel.offsetHeight)-top)*shift, k, 220);
   };
   document.getElementById('zoomInBtn').onclick = ()=> zoomBy(1.25);
   document.getElementById('zoomOutBtn').onclick = ()=> zoomBy(0.8);
@@ -2176,7 +2403,8 @@ function buildSide(){
         if(n.host>=0 && n.origOffx!=null){ n.offx = n.origOffx; n.offy = n.origOffy; }
       }
     });
-    if(changed) wakeSim(72);
+    if(changed && radialFocus) centerOn(sel);
+    else if(changed) wakeSim(72);
     else if(sel!=null) centerOn(sel);
     else fitView(true);
   };
@@ -2216,7 +2444,8 @@ function buildSide(){
   });
   eraCustBtn.onclick = ()=>{
     const open = eraCust.classList.toggle('show');
-    if(open) minIn.focus();
+    if(open && narrowLayout.matches) eraCust.scrollIntoView({block:'nearest'});
+    else if(open) minIn.focus();
   };
   minIn.onchange = ()=>setEra(+minIn.value, Math.max(+minIn.value, +maxIn.value));
   maxIn.onchange = ()=>setEra(Math.min(+minIn.value, +maxIn.value), +maxIn.value);
@@ -2315,6 +2544,9 @@ function buildSide(){
 
   // 主搜索框
   const qEl = document.getElementById('q'), qDrop = document.getElementById('qDrop');
+  qEl.addEventListener('focus', ()=>{
+    if(narrowLayout.matches){ setFiltersOpen(false); setPathOpen(false); }
+  });
   const mainPicker = bindPersonPicker(qEl, qDrop, {
     onLiveInput: ()=>{ qFiltering = !!qEl.value.trim(); applyFilter(); },
     onClear: ()=>{ qFiltering = false; applyFilter(); },
@@ -2418,7 +2650,7 @@ function buildSide(){
       return `<div class="pstep-wrap"><div class="pstep"><div class="pstep-main"><a data-pgo="${h.from}">${esc(nodeLabel(u))}${fromRole}</a><span style="color:var(--accent)">${dirArrow}[${esc(l.rel)}·第${ch}回]${dirArrow}</span><a data-pgo="${h.to}">${esc(nodeLabel(v))}${toRole}</a></div><button class="pstep-proof-toggle" type="button" aria-expanded="false" aria-controls="${proofId}" data-proof-toggle="${proofId}">查看${proofLabel}</button></div><div class="pstep-proof" id="${proofId}" hidden><span class="proof-source">第 ${ch} 回 · ${esc(l.rel)}${proof.context ? ' · 追述或背景记录' : ''}</span>${evidence}</div></div>`;
     }).join('');
     const commHtml = common.length ? `<div style="margin-top:4px;color:var(--muted)">共同关联：${common.map(x=>`<a data-pgo="${x}" style="color:var(--ink2);cursor:pointer;text-decoration:underline">${esc(nodes[x].name)}</a>`).join('、')}</div>` : '';
-    pathOut.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><span>最短路径 <b>${hops.length}</b> 跳</span><button type="button" id="pFit" style="border:1px solid var(--line);background:var(--card);border-radius:2px;padding:1px 6px;font-size:10.5px;cursor:pointer">聚焦路径</button></div>${stepsHtml}${commHtml}`;
+    pathOut.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><span>最短路径 <b>${hops.length}</b> 跳</span><button type="button" id="pFit">聚焦路径</button></div>${stepsHtml}${commHtml}`;
     pathOut.classList.add('show');
     document.getElementById('pFit').onclick = ()=>{
       if(narrowLayout.matches){ setPathOpen(false); select(null); }
@@ -2446,12 +2678,12 @@ function buildSide(){
   bindPersonPicker(paEl, paDrop, {
     onClear: clearPathA,
     onLiveInput: clearPathA,
-    onPick: idx=>{ pathIdxA=idx; paEl.value=nodes[idx].name; recomputePath(); }
+    onPick: idx=>{ pathIdxA=idx; paEl.value=nodes[idx].name; recomputePath(); if(narrowLayout.matches) paEl.blur(); }
   });
   bindPersonPicker(pbEl, pbDrop, {
     onClear: clearPathB,
     onLiveInput: clearPathB,
-    onPick: idx=>{ pathIdxB=idx; pbEl.value=nodes[idx].name; recomputePath(); }
+    onPick: idx=>{ pathIdxB=idx; pbEl.value=nodes[idx].name; recomputePath(); if(narrowLayout.matches) pbEl.blur(); }
   });
   document.getElementById('pSwap').onclick = ()=>{
     const tIdx = pathIdxA, tVal = paEl.value;
@@ -2472,12 +2704,31 @@ function buildSide(){
 
   window.addEventListener('keydown', e=>{
     if(e.key !== 'Escape' || e.isComposing || e.defaultPrevented || activeTab !== 'graph') return;
+    if(narrowLayout.matches){
+      if(!document.getElementById('filterShade').hidden){ setFiltersOpen(false); return; }
+      if(!document.getElementById('pathShade').hidden){ setPathOpen(false); return; }
+      if(toolsOpen()){ collapseTools(); toolsToggle.focus(); return; }
+    }
     if(sel!=null) select(null);
     else if(pathNodes.size){ pathIdxA=pathIdxB=null; paEl.value=pbEl.value=''; recomputePath(); }
     else if(qEl.value){ qFiltering = false; qEl.value=''; mainPicker.hide(); applyFilter(); }
   });
 }
 
+function syncMajorQuick(){
+  const major = document.getElementById('major');
+  const quick = document.getElementById('majorQuick');
+  if(!major || !quick) return;
+  const enabled = major.checked;
+  quick.setAttribute('aria-pressed', String(enabled));
+  quick.setAttribute('aria-label', enabled ? '已启用仅主要人物，点击显示全部人物' : '已关闭仅主要人物，点击仅显示主要人物');
+}
+function updateFilterIndicator(){
+  const custom = eraMin!==1 || eraMax!==120 || groupOn.size<GROUPS.length || relOn.size<RELS.length ||
+    !majorOnly || focusOnly || showAllLabels;
+  document.getElementById('menuBtn').classList.toggle('filtered',custom);
+  syncMajorQuick();
+}
 function updateVisibility(){
   const eraKey = `${eraMin}-${eraMax}`;
   if(eraKey !== lastEraLayoutKey){
@@ -2557,20 +2808,24 @@ function updateVisibility(){
     cnt++;
     return true;
   });
-  const compactView = narrowLayout.matches && majorOnly && !qset && (sel==null || focusOnly);
+  compactView = narrowLayout.matches && majorOnly && !qset;
   if(compactView){
-    const limit = sel==null ? 12 : 8;
+    // 普通点选保留总览中的人物，搜索选中的人物也始终可见。仅聚焦时另取 8 位关联人物。
+    const limit = focusNbr ? 8 : 12;
     let kept = 0;
     for(let k=drawOrder.length-1;k>=0;k--){
       const i = drawOrder[k];
-      if(!visible[i] || i===sel || pathNodes.has(i)) continue;
-      if(kept < limit){ kept++; continue; }
+      if(!visible[i] || (i===sel && focusOnly) || pathNodes.has(i)) continue;
+      if(kept < limit || i===sel){ kept++; continue; }
       visible[i] = false;
       cnt--;
     }
   }
+  const wasRadial = radialFocus;
+  radialFocus = compactView && sel!=null && visible[sel] && !pathNodes.size;
   indexVisibleGraph();
-  if(previous && visible.some((v,i)=>v!==previous[i])){
+  if(radialFocus) centerOn(sel);
+  else if(previous && (wasRadial || visible.some((v,i)=>v!==previous[i]))){
     if(compactView){
       arrangeCompactGraph();
       if(sel==null) fitView(true);
@@ -2587,6 +2842,10 @@ function updateVisibility(){
     }
   }
   const isFiltered = (groupOn.size < GROUPS.length || relOn.size < RELS.length);
+  const scope = inFull ? '全书' : `第${eraMin}–${eraMax}回`;
+  document.getElementById('filterCount').textContent = `${scope} · 显示 ${cnt} 人`;
+  document.getElementById('mobileScope').textContent = `${scope} · ${cnt} 人`;
+  updateFilterIndicator();
   let activeLinks = links.length;
   if(!inFull || isFiltered){
     activeLinks = 0;
@@ -2640,7 +2899,9 @@ function buildTrees(){
     if(n.death) parts.push(deathLabel(n));
     return parts.length ? `<span class="tag2">${esc(parts.join(' · '))}</span>` : '';
   };
-  const topBar = `<div class="treetop"><input type="search" id="treeQ" autocomplete="off" placeholder="搜家族人物、表字或别称…"><span class="hint" id="treeHint">共 ${TREES.length} 支主要家族 · 点击人名定位图谱</span></div>`;
+  const topBar = `<div class="treetop"><input type="search" id="treeQ" autocomplete="off" aria-label="搜索家族人物、表字或别称" placeholder="搜人名、表字或别称">
+    <select class="mobile-only" id="treeJump" aria-label="跳转到家族"><option value="">家族目录</option>${TREES.map((t,ti)=>`<option value="${ti}">${esc(t.title)}</option>`).join('')}</select>
+    <span class="hint" id="treeHint">共 ${TREES.length} 支主要家族 · 点击人名定位图谱</span></div>`;
   const nav = `<div class="treenav">${TREES.map((t,ti)=>`<button type="button" data-ti="${ti}">${esc(t.title)}</button>`).join('')}</div>`;
   wrap.innerHTML = topBar + nav + '<div class="families">' + TREES.map((t,ti)=>{
     const renderNode = nd => {
@@ -2666,8 +2927,17 @@ function buildTrees(){
     };
   });
   const tqEl = document.getElementById('treeQ'), tHint = document.getElementById('treeHint');
+  const treeJump = document.getElementById('treeJump');
+  treeJump.onchange = ()=>{
+    if(treeJump.value==='') return;
+    const target = document.getElementById('fam-'+treeJump.value);
+    treeJump.value = '';
+    if(tqEl.value){ tqEl.value=''; tqEl.oninput(); }
+    target.scrollIntoView({block:'start', behavior:reducedMotion.matches ? 'instant' : 'smooth'});
+  };
   tqEl.oninput = ()=>{
     const kw = tqEl.value.trim();
+    if(narrowLayout.matches) wrap.scrollTop = 0;
     let hitCnt = 0;
     wrap.querySelectorAll('.fam').forEach(fam=>{
       let fHit = 0;
@@ -2687,13 +2957,39 @@ function arrangeCompactGraph(){
   for(let step=0;step<48;step++) tick();
   edgeView = null;
 }
+// 小屏点选后将人物按势力排在选中人物周围，给人名和触控留出空间。
+function arrangeFocusRing(i, panel){
+  const tools = document.getElementById('stageTools');
+  const top = tools.offsetTop+tools.offsetHeight;
+  const w = W-(sideSheet.matches ? panel.offsetWidth : 0);
+  const h = H-top-(sideSheet.matches ? 0 : panel.offsetHeight);
+  const k = Math.min(.82, Math.max(.46,Math.min(w,h)/525));
+  const rx = Math.max(48,Math.min(245,w/2-46))/k;
+  const ry = Math.max(40,Math.min(265,h/2-42))/k;
+  const center = nodes[i];
+  if(!center.fixed){ center.x=0; center.y=0; }
+  const ring = visibleOrder.filter(j=>j!==i).sort((a,b)=>
+    GROUPS.indexOf(nodes[a].curGroup)-GROUPS.indexOf(nodes[b].curGroup));
+  ring.forEach((j,index)=>{
+    const n = nodes[j];
+    if(n.fixed) return;
+    const angle = (index+(ring.length>=5 ? .5 : 0))*Math.PI*2/ring.length + (ring.length<=2 && h>w ? Math.PI/2 : 0);
+    n.x = center.x+rx*Math.cos(angle);
+    n.y = center.y+ry*Math.sin(angle);
+    n.vx=n.vy=0;
+  });
+  edgeView = null;
+  animateViewTo(-center.x+(w-W)/(2*k), -center.y+(h+2*top-H)/(2*k), k, 340);
+}
 function centerOn(i){
   const n = nodes[i];
-  if(narrowLayout.matches && focusOnly && majorOnly){
+  if(compactView){
     const panel = document.getElementById('panel');
     if(panel.classList.contains('expanded') && !sideSheet.matches){
-      const k = Math.max(0.8, view.k);
-      animateViewTo(-n.x, -n.y+(Math.min(52,H-panel.offsetHeight)-panel.offsetHeight)/(2*k), k, 360);
+      const k = Math.max(0.65, view.k);
+      animateViewTo(-n.x, -n.y-panel.offsetHeight/(2*k), k, 360);
+    } else if(radialFocus){
+      arrangeFocusRing(i,panel);
     } else fitView(true);
     return;
   }
@@ -2785,6 +3081,7 @@ function setTab(t){
   document.getElementById('graphView').hidden = !isGraph;
   document.getElementById('side').hidden = !isGraph;
   document.getElementById('menuBtn').hidden = !isGraph;
+  document.getElementById('majorQuick').hidden = !isGraph;
   document.getElementById('mobileSearch').hidden = !isGraph;
   const tw = document.getElementById('treeWrap');
   const aw = document.getElementById('aboutWrap');
@@ -2799,6 +3096,7 @@ function setTab(t){
   } else {
     pauseAnimation();
     setFiltersOpen(false);
+    if(narrowLayout.matches) setPathOpen(false);
     hover = hoverEdge = -1;
     document.getElementById('tip').style.opacity = 0;
   }
@@ -2841,13 +3139,24 @@ function aboutHTML(){
   </div>`;
 }
 
+// 移动浏览器的虚拟键盘有时只缩小可见视口，保留双指缩放时的原生行为。
+function syncKeyboard(){
+  const vv = window.visualViewport;
+  const typing = narrowLayout.matches && document.activeElement?.matches('input[type=search],input[type=number]');
+  const open = typing && vv && vv.scale===1 && window.innerHeight-vv.height>100;
+  document.body.classList.toggle('keyboard',!!open);
+  if(open) document.body.style.setProperty('--keyboard-height',vv.height+'px');
+  else document.body.style.removeProperty('--keyboard-height');
+}
+
 /* ---------- boot ---------- */
 function boot(){
-  placePersonSearch();
+  window.visualViewport?.addEventListener('resize',syncKeyboard);
+  document.addEventListener('focusin',syncKeyboard);
+  document.addEventListener('focusout',()=>requestAnimationFrame(syncKeyboard));
+  placeGraphControls();
   narrowLayout.addEventListener('change', ()=>{
-    placePersonSearch();
-    focusOnly = focusPreference ?? narrowLayout.matches;
-    document.getElementById('focusBtn').checked = focusOnly;
+    placeGraphControls();
     resize(); updateVisibility();
     if(sel!=null) centerOn(sel);
     else fitView();
