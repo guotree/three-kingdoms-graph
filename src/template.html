@@ -73,7 +73,7 @@
     background:var(--card);cursor:pointer;display:grid;place-items:center;border-radius:3px}
   .display-option input:checked{background:var(--jade);border-color:var(--jade)}
   .display-option input:checked::before{content:"";width:4px;height:8px;border:solid white;border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(45deg)}
-  #majorHint{margin-left:auto;color:var(--muted);font:12px var(--ui);font-variant-numeric:tabular-nums}
+  #majorHint,#focusHint{margin-left:auto;color:var(--muted);font:12px var(--ui);font-variant-numeric:tabular-nums}
   .path-toggle{border:0;border-radius:4px;background:var(--jade);padding:8px 12px;display:flex;align-items:center;gap:9px;
     flex:1;color:var(--card);font:600 14px var(--song);letter-spacing:1px;cursor:pointer;text-align:left;
     outline-offset:2px;box-shadow:inset 0 0 0 3px var(--jade),inset 0 0 0 4px #d9e4c64a}
@@ -116,9 +116,13 @@
   .erarange input[type=number]:focus{border-color:var(--accent)}
   .erarange select{width:100%;margin-top:6px;padding:4px 6px;border:1px solid var(--line);border-radius:2px;
     background:var(--card);font-family:inherit;font-size:11.5px;color:var(--ink);outline:none;cursor:pointer}
-  .pathrow{display:flex;gap:5px;align-items:center}
-  .pathrow .srch{flex:1;min-width:0}
+  .pathrow{position:relative;display:flex;gap:5px;align-items:center}
+  .pathrow .srch{position:static;flex:1;min-width:0}
   .pathrow input[type=search]{padding:5px 8px;font-size:12px}
+  .pathrow .qd-it,.qd-it.namesake{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 6px;line-height:1.45}
+  .pathrow .qd-meta,.namesake .qd-meta{grid-column:2;margin:0;max-width:none;white-space:normal;text-align:left;overflow-wrap:anywhere}
+  .pathrow.stacked{display:grid;grid-template-columns:minmax(0,1fr)}
+  .pathrow.stacked>span{display:none}
   .pathbtns{display:flex;gap:5px;margin-top:6px}
   .pathbtns button{flex:1;padding:4px 6px;border:1px solid var(--line);border-radius:2px;background:var(--card);
     font-family:inherit;font-size:11px;color:var(--ink2);cursor:pointer;transition:all .15s}
@@ -354,8 +358,8 @@
     #mobileSearch #q::placeholder{font-size:13px}
     #mobileSearch .qd-it,#mobilePath .qd-it{min-height:48px;font-size:14px;padding:8px 12px}
     .qd-meta{font-size:12px;white-space:normal;text-align:right;max-width:52%}
-    #mobileSearch .srch,#mobilePath .pathrow .srch{position:static}
-    #mobileSearch #personSearch,#mobilePath .pathrow{position:relative}
+    #mobileSearch .srch{position:static}
+    #mobileSearch #personSearch{position:relative}
     #mobileSearch .qdrop{right:auto;width:calc(100vw - var(--safe-l) - var(--safe-r) - 2 * var(--gutter))}
     #mobileSearch .qdrop,#mobilePath .qdrop{max-height:min(310px,42dvh);border-radius:6px;overscroll-behavior:contain}
     body.keyboard :is(#mobileSearch,#mobilePath) .qdrop{max-height:min(310px,calc(var(--keyboard-height) - 76px - env(safe-area-inset-top,0px)))}
@@ -562,7 +566,7 @@
       <h3>显示</h3>
       <label class="display-option"><input type="checkbox" id="major" checked>仅主要人物<span id="majorHint"></span></label>
       <label class="display-option"><input type="checkbox" id="lab">显示更多名字</label>
-      <label class="display-option"><input type="checkbox" id="focusBtn">仅看选中人物的关系</label>
+      <label class="display-option"><input type="checkbox" id="focusBtn">仅看选中人物的关系<span id="focusHint" hidden>已暂停</span></label>
     </div>
     <div class="grp">
       <h3>势力</h3>
@@ -748,7 +752,12 @@ const nodes = DATA.persons.map((p,i) => {
 const idIdx = new Map(nodes.map((n,i)=>[n.id, i]));
 const nameCnt = {};
 nodes.forEach(n=>{ nameCnt[n.name] = (nameCnt[n.name]||0) + 1; });
-function nodeLabel(n){ return n.name; }
+function nodeLabel(n){
+  if(nameCnt[n.name]===1) return n.name;
+  // 限定词取自稳定 ID。未带后缀的刘琮沿用全书主属，不随回目改变。
+  const qualifier = n.id.split('#')[1] || n.group;
+  return `${n.name}（${qualifier}）`;
+}
 const SYMMETRIC_RELS = new Set(['同僚','同盟','敌对','友人','姻亲','夫妻','同宗','兄弟','姐妹','兄妹','姊弟','结义','私通']);
 const links = DATA.relations.filter(r=>idIdx.has(r.aid||r.a)&&idIdx.has(r.bid||r.b)).map(r=>({
   s:idIdx.get(r.aid||r.a), t:idIdx.get(r.bid||r.b), rel:r.rel, roles:r.roles,
@@ -844,7 +853,7 @@ function deathLabel(n){
   return `第${n.death}回${n.deathContext}${n.deathType || '卒'}`;
 }
 function matchScore(n, q){
-  if(n.name === q) return 0;
+  if(n.name === q || nodeLabel(n) === q) return 0;
   if(n.zi && n.zi === q) return 1;
   if(n.aliases && n.aliases.includes(q)) return 2;
   if(n.name.startsWith(q)) return 3;
@@ -1025,7 +1034,7 @@ const cellNext = new Int32Array(nodes.length);
 const cellGx = new Int32Array(nodes.length);
 const cellGy = new Int32Array(nodes.length);
 let simTime = 0, stepsLeft = 0;
-let visibleOrder = [], selectedNbr = new Set();
+let visibleOrder = [], selectedNbr = new Set(), focusNbr = null;
 let compactView = false, radialFocus = false;
 const visibleLinks = [], springs = [], layoutNodes = [], leaves = [];
 const edgeBuckets = new Map();
@@ -1049,9 +1058,9 @@ function indexVisibleGraph(){
     const A = nodes[l.s], B = nodes[l.t];
     const sameG = A.curGroup === B.curGroup;
     const incident = sel===l.s || sel===l.t;
-    if(!focusOnly || sel==null || incident){
+    if(!focusNbr || incident){
       visibleLinks.push(li);
-      l.dim = (sel!=null && !incident) || (pathEdges.size>0 && !pathEdges.has(li));
+      l.dim = pathEdges.size ? !pathEdges.has(li) : sel!=null && !incident;
       const key = (!!l.curve<<4) | (l.dim<<3) | (l.kill<<2) | (sameG<<1) | (l.src==='manual');
       if(!edgeBuckets.has(key)) edgeBuckets.set(key, []);
       edgeBuckets.get(key).push(l);
@@ -1259,7 +1268,7 @@ const sx = new Float32Array(nodes.length), sy = new Float32Array(nodes.length);
 let lastPlacedLabels = 0;
 
 // 底图按 CSS 像素缓存，四周留出平移余量。人物、文字和高亮在前景按屏幕分辨率绘制。
-function drawBaseEdges(focusN){
+function drawBaseEdges(){
   const pad = EDGE_PAD;
   if(edgeView){
     // 缩放手势中临时缩放整层，确保覆盖视口；手势结束后按最终比例重新绘制曲线和虚线。
@@ -1296,7 +1305,7 @@ function drawBaseEdges(focusN){
     const width = Math.min(1, weight);
     let alpha;
     if(dim) alpha = compactView ? 0.14 : 0.03;
-    else if(focusN!=null || (compactView && sel!=null)) alpha = 0.44;
+    else if(focusNbr || (compactView && sel!=null)) alpha = 0.44;
     else if(sel!=null) alpha = sameGrp ? 0.34 : 0.2;
     else if(sparse) alpha = sameGrp ? 0.4 : 0.22;
     else alpha = sameGrp ? 0.19 : 0.075;
@@ -1331,7 +1340,6 @@ function markLabels(nbrSel){
 function draw(){
   if(!W || !H) return;
   ctx.clearRect(0,0,W,H);
-  const focusN = (focusOnly && sel!=null) ? sel : null;
   const nbr = selectedNbr;
 
   // 浮动只改变显示位置，标签、连线、节点和指针命中共用本帧坐标。
@@ -1343,7 +1351,7 @@ function draw(){
   }
   markLabels(nbr);
 
-  drawBaseEdges(focusN);
+  drawBaseEdges();
   // 选中人物后，悬停其关联人物时，把两人之间的关系线提到前景。
   // 关联人物之间可能有多条关系，因此逐条绘制，保留各自的弧度和虚线样式。
   if(sel!=null && hover>=0 && hover!==sel && selectedNbr.has(hover)){
@@ -1398,7 +1406,7 @@ function draw(){
   }
   if(hoverEdge>=0){
     const hl = links[hoverEdge];
-    const hVis = linkActive(hl) && (!visible || (visible[hl.s] && visible[hl.t])) && (sel==null || hl.s===sel || hl.t===sel);
+    const hVis = linkActive(hl) && (!visible || (visible[hl.s] && visible[hl.t])) && (pathEdges.has(hoverEdge) || sel==null || hl.s===sel || hl.t===sel);
     if(hVis){
       const x1=sx[hl.s], y1=sy[hl.s], x2=sx[hl.t], y2=sy[hl.t];
       const isKill = hl.kill;
@@ -1440,7 +1448,7 @@ function draw(){
   // nodes（统一实时物理呼吸半径 cr + 轻柔 Q 弹缩放）
   for(const i of visibleOrder){
     const n = nodes[i];
-    if(focusN!=null && !nbr.has(i)) continue;
+    if(focusNbr && !focusNbr.has(i)) continue;
     const x=sx[i], y=sy[i];
     if(x<-40||x>W+40||y<-40||y>H+40) continue;
     const r = Math.max(1.6, n.cr * kScale);
@@ -1448,7 +1456,8 @@ function draw(){
     const dState = deadState(n);
     const swCol = switchRingColor(n);
     const swM = swCol ? switchRingMetrics(r) : null;
-    let a = (sel!=null && !nbr.has(i)) ? 0.16 : ((pathNodes.size && !pathNodes.has(i)) ? 0.22 : (n.curDeg>=40 ? 1 : .86));
+    let a = pathNodes.size ? (pathNodes.has(i) ? 1 : .22)
+                           : (sel!=null && !nbr.has(i)) ? .16 : (n.curDeg>=40 ? 1 : .86);
     if(dState === 2) a *= 0.36;
     ctx.globalAlpha = a;
     ctx.beginPath();
@@ -1508,7 +1517,7 @@ function draw(){
   const dense = visibleOrder.length>200 && kScale<.85;
   for(const i of order){
     const isSel = (sel === i);
-    const elig = (!visible || visible[i]) && (focusN==null || nbr.has(i)) && (isSel || hover===i || showAllLabels || lblMask[i]);
+    const elig = (!visible || visible[i]) && (!focusNbr || focusNbr.has(i)) && (isSel || hover===i || showAllLabels || lblMask[i]);
     if(!elig){ labelSide[i]=0; continue; }
     const x=sx[i], y=sy[i];
     if(x<0 || x>W || y<0 || y>H){ labelSide[i]=0; continue; }
@@ -1720,7 +1729,7 @@ function previewRelations(from,to,y){
   const bottom = H-(sideSheet.matches ? 0 : panel.offsetHeight);
   tip.innerHTML = rels.slice(0,3).map(l=>{
     const proof = proofForEra(l) || l.proof, arrow = l.dir ? ' → ' : ' — ';
-    return `<div>${esc(nodes[l.s].name)}${arrow}<b>${esc(l.rel)}</b>${arrow}${esc(nodes[l.t].name)} <span class="tip-rel-ch">第${proof.ch}回</span></div>`;
+    return `<div>${esc(nodeLabel(nodes[l.s]))}${arrow}<b>${esc(l.rel)}</b>${arrow}${esc(nodeLabel(nodes[l.t]))} <span class="tip-rel-ch">第${proof.ch}回</span></div>`;
   }).join('') + (rels.length>3 ? `<div class="tip-sub">另有 ${rels.length-3} 条关系</div>` : '');
   tip.classList.add('touch-preview');
   tip.style.maxWidth = Math.min(330,right-16)+'px';
@@ -1944,7 +1953,7 @@ function pickEdge(mx,my){
   let best = -1, bestD = 6;
   for(const li of visibleLinks){
     const l = links[li];
-    if(sel!=null && l.s!==sel && l.t!==sel) continue;
+    if(sel!=null && l.s!==sel && l.t!==sel && !pathEdges.has(li)) continue;
     const x1=sx[l.s], y1=sy[l.s], x2=sx[l.t], y2=sy[l.t];
     const pad = 28;
     if(mx<Math.min(x1,x2)-pad || mx>Math.max(x1,x2)+pad || my<Math.min(y1,y2)-pad || my>Math.max(y1,y2)+pad) continue;
@@ -1960,12 +1969,11 @@ function pickEdge(mx,my){
   return best;
 }
 function pick(mx,my,tap=false){
-  const nbr = focusOnly && sel!=null ? selectedNbr : null;
   const kScale = Math.min(1.6, view.k);
   if(tap){
     for(let k=0;k<lastPlacedLabels;k++){
       const i = labelNodes[k];
-      if((visible && !visible[i]) || (nbr && !nbr.has(i))) continue;
+      if((visible && !visible[i]) || (focusNbr && !focusNbr.has(i))) continue;
       if(mx>=bxArr[k] && mx<=bxArr[k]+bwArr[k] && my>=byArr[k] && my<=byArr[k]+bhArr[k]) return i;
     }
   }
@@ -1973,7 +1981,7 @@ function pick(mx,my,tap=false){
   let nearby = -1, nearest = reach*reach;
   for(let k=visibleOrder.length-1;k>=0;k--){
     const i = visibleOrder[k];
-    if(nbr && !nbr.has(i)) continue;
+    if(focusNbr && !focusNbr.has(i)) continue;
     const x=sx[i], y=sy[i];
     const r = tap ? Math.max(1.6, nodes[i].cr * kScale) : Math.max(4, nodes[i].cr * kScale + 3);
     const d = (x-mx)*(x-mx)+(y-my)*(y-my);
@@ -2023,7 +2031,7 @@ let navHist = [], showPanelHidden = false;
 function select(i, pushHist, reveal=true){
   const changed = sel !== i;
   const q = document.getElementById('q');
-  if(changed && sel!=null && !qFiltering && q.value===nodes[sel].name) q.value = '';
+  if(changed && sel!=null && !qFiltering && q.value===nodeLabel(nodes[sel])) q.value = '';
   if(i==null){
     navHist.length = 0;
   }
@@ -2072,10 +2080,10 @@ function select(i, pushHist, reveal=true){
   };
   const row = ({o,l,proof}, showOutOfEra) => {
     const others = [l.proof, ...l.extra].filter(p=>p!==proof && (showOutOfEra || chapterInEra(p.ch)));
-    const sk = `${o.name} ${o.zi||''} ${(o.aliases||[]).join(' ')} ${l.rel} ${[proof, ...others].map(p=>`第${p.ch}回 ${p.q || ''}`).join(' ')}`;
+    const sk = `${nodeLabel(o)} ${o.zi||''} ${(o.aliases||[]).join(' ')} ${l.rel} ${[proof, ...others].map(p=>`第${p.ch}回 ${p.q || ''}`).join(' ')}`;
     return `
     <button class="rl" data-go="${esc(o.id)}" data-s="${esc(sk)}">
-      <strong>${esc(o.name)}</strong><span class="rt">${esc(l.rel)}${l.roles ? ` › ${esc(l.s===i?l.roles.b:l.roles.a)}` : ''}</span><span class="ch">第${proof.ch}回${proof.context ? ` · ${esc(proof.context)}` : ''}</span>
+      <strong>${esc(nodeLabel(o))}</strong><span class="rt">${esc(l.rel)}${l.roles ? ` › ${esc(l.s===i?l.roles.b:l.roles.a)}` : ''}</span><span class="ch">第${proof.ch}回${proof.context ? ` · ${esc(proof.context)}` : ''}</span>
       ${quote(proof)}
       ${others.map(p=>quote(p,`${p.context || '另证'} · 第${p.ch}回`)).join('')}
     </button>`;
@@ -2092,7 +2100,7 @@ function select(i, pushHist, reveal=true){
     ${showPanelHidden ? makeSect('已隐藏关系', hidItems, true) : ''}` : '';
   const trInfo = personTreeMap.get(n.id);
   const treeBtn = trInfo ? `<button class="ptree" id="ptree" title="在家族谱系中查看">谱系·${esc(trInfo.title)}</button>` : '';
-  const backBtn = navHist.length ? `<button class="pback" id="pback">← 返回 ${esc(nodes[navHist[navHist.length-1]].name)}</button>` : '';
+  const backBtn = navHist.length ? `<button class="pback" id="pback">← 返回 ${esc(nodeLabel(nodes[navHist[navHist.length-1]]))}</button>` : '';
   const curG = nodeGroup(n);
   const gDiff = (curG !== n.group) ? ` <span style="color:var(--muted);font-size:11px">（全书主属 ${esc(n.group)}）</span>` : '';
   const c0 = n.chs[0], c1 = n.chs[n.chs.length-1];
@@ -2121,7 +2129,7 @@ function select(i, pushHist, reveal=true){
     <div class="sheet-head">
     <button class="close" id="pclose" aria-label="关闭人物详情">×</button>
     ${backBtn}
-    <div class="phead"><h2 class="pname">${esc(n.name)}</h2>${ziTag}<button class="ploc" id="ploc" title="居中定位此节点">定位</button>${treeBtn}</div>
+    <div class="phead"><h2 class="pname">${esc(nodeLabel(n))}</h2>${ziTag}<button class="ploc" id="ploc" title="居中定位此节点">定位</button>${treeBtn}</div>
     </div>
     <button type="button" class="sheet-toggle" aria-controls="personDetails"></button>
     <div id="personDetails">
@@ -2380,7 +2388,7 @@ function buildSide(){
     focusOnly = e.target.checked;
     qFiltering = false;
     applyFilter();
-    if(sel!=null) centerOn(sel);
+    if(sel!=null && !pathNodes.size) centerOn(sel);
   };
   document.getElementById('stageFitBtn').onclick = ()=>{
     if(narrowLayout.matches && sel!=null){ select(null); return; }
@@ -2464,7 +2472,7 @@ function buildSide(){
 
   // 共用人物检索下拉组件（供主搜索、关系链甲/乙共用）
   function bindPersonPicker(inputEl, dropEl, opts){
-    let cands = [], act = -1;
+    let cands = [], act = -1, hideTimer = 0;
     const hide = ()=>{ dropEl.classList.remove('show'); act = -1; };
     const pick = idx=>{
       if(idx==null) return;
@@ -2489,9 +2497,9 @@ function buildSide(){
         const dTxt = n.deathContext ? deathLabel(n) : n.death ? `第${n.first}–${n.death}回` : `第${n.first}回`;
         const hintTxt = (nameCnt[n.name]>1 && n.note) ? ` · ${n.note.length>12?n.note.slice(0,12)+'…':n.note}` : '';
         return `
-        <button type="button" class="qd-it${idx===0?' act':''}" data-idx="${c.i}">
+        <button type="button" class="qd-it${idx===0?' act':''}${nameCnt[n.name]>1?' namesake':''}" data-idx="${c.i}">
           <span class="dot" style="background:${GCOLOR[curG]}"></span>
-          <span>${esc(n.name)}${zTxt?`<span style="color:var(--muted);font-size:11px">${esc(zTxt)}</span>`:''}</span>
+          <span>${esc(nodeLabel(n))}${zTxt?`<span style="color:var(--muted);font-size:11px">${esc(zTxt)}</span>`:''}</span>
           <span class="qd-meta">${esc(curG)}·${dTxt}${esc(hintTxt)}</span>
         </button>`;
       }).join('');
@@ -2502,8 +2510,11 @@ function buildSide(){
       });
     };
     inputEl.addEventListener('input', ()=>{ if(opts.onLiveInput) opts.onLiveInput(); render(); });
-    inputEl.addEventListener('focus', ()=>{ if(inputEl.value.trim()) render(); });
-    inputEl.addEventListener('blur', ()=>{ setTimeout(hide, 150); });
+    inputEl.addEventListener('focus', ()=>{
+      clearTimeout(hideTimer);
+      if(inputEl.value.trim()) render();
+    });
+    inputEl.addEventListener('blur', ()=>{ hideTimer = setTimeout(hide, 150); });
     inputEl.addEventListener('keydown', e=>{
       if(e.isComposing){
         if(e.key === 'Escape') e.stopPropagation();
@@ -2556,7 +2567,7 @@ function buildSide(){
       qFiltering = false;
       if(narrowLayout.matches) setPathOpen(false);
       select(idx);
-      qEl.value = nodes[idx].name;
+      qEl.value = nodeLabel(nodes[idx]);
       centerOn(idx);
       setFiltersOpen(false);
       if(narrowLayout.matches) qEl.blur();
@@ -2567,22 +2578,14 @@ function buildSide(){
   const paEl = document.getElementById('pa'), pbEl = document.getElementById('pb');
   const paDrop = document.getElementById('paDrop'), pbDrop = document.getElementById('pbDrop');
   const pathOut = document.getElementById('pathOut');
-  const fitPath = ()=>{
-    if(!pathNodes.size) return;
-    let x0=1e9, x1=-1e9, y0=1e9, y1=-1e9;
-    pathNodes.forEach(idx=>{
-      const n = nodes[idx];
-      if(n.x<x0)x0=n.x; if(n.x>x1)x1=n.x; if(n.y<y0)y0=n.y; if(n.y>y1)y1=n.y;
-    });
-    const w = Math.max(80, x1-x0), h = Math.max(80, y1-y0);
-    view.k = Math.min(2.0, Math.max(0.25, Math.min((W-160)/w, (H-140)/h))) * 0.85;
-    view.x = -(x0+x1)/2; view.y = -(y0+y1)/2;
-    scheduleDraw();
-  };
+  const pathRow = paEl.closest('.pathrow');
   window.recomputePath = ()=>{
     pathNodes.clear(); pathEdges.clear(); pathChain = [];
-    if(pathIdxA==null || pathIdxB==null){ pathOut.classList.remove('show'); pathOut.innerHTML=''; updateVisibility(); scheduleDraw(); return; }
     const A = nodes[pathIdxA], B = nodes[pathIdxB];
+    if(A) paEl.value = nodeLabel(A);
+    if(B) pbEl.value = nodeLabel(B);
+    pathRow.classList.toggle('stacked', [A,B].some(n=>n && nameCnt[n.name]>1));
+    if(pathIdxA==null || pathIdxB==null){ pathOut.classList.remove('show'); pathOut.innerHTML=''; updateVisibility(); scheduleDraw(); return; }
     const nodeAllowed = idx => groupOn.has(nodeGroup(nodes[idx])) && nodeAllowedInEra(idx);
     if(!nodeAllowed(pathIdxA) || !nodeAllowed(pathIdxB)){
       pathOut.innerHTML = '当前筛选隐藏了所选人物。';
@@ -2591,7 +2594,7 @@ function buildSide(){
     }
     if(pathIdxA === pathIdxB){
       pathNodes.add(pathIdxA);
-      pathOut.innerHTML = `同一人物：<b>${esc(A.name)}</b>（${A.deg} 条关系）`;
+      pathOut.innerHTML = `同一人物：<b>${esc(nodeLabel(A))}</b>（${A.deg} 条关系）`;
       pathOut.classList.add('show');
       updateVisibility(); scheduleDraw(); return;
     }
@@ -2612,7 +2615,7 @@ function buildSide(){
       }
     }
     if(!found){
-      pathOut.innerHTML = `在当前筛选与第 ${eraMin}–${eraMax} 回下，<b>${esc(A.name)}</b> 与 <b>${esc(B.name)}</b> 暂无连通路径`;
+      pathOut.innerHTML = `在当前筛选与第 ${eraMin}–${eraMax} 回下，<b>${esc(nodeLabel(A))}</b> 与 <b>${esc(nodeLabel(B))}</b> 暂无连通路径`;
       pathOut.classList.add('show');
       updateVisibility(); scheduleDraw(); return;
     }
@@ -2651,13 +2654,12 @@ function buildSide(){
       ).join('');
       return `<div class="pstep-wrap"><div class="pstep"><div class="pstep-main"><a data-pgo="${h.from}">${esc(nodeLabel(u))}${fromRole}</a><span style="color:var(--accent)">${dirArrow}[${esc(l.rel)}·第${ch}回]${dirArrow}</span><a data-pgo="${h.to}">${esc(nodeLabel(v))}${toRole}</a></div><button class="pstep-proof-toggle" type="button" aria-expanded="false" aria-controls="${proofId}" data-proof-toggle="${proofId}">查看${proofLabel}</button></div><div class="pstep-proof" id="${proofId}" hidden><span class="proof-source">第 ${ch} 回 · ${esc(l.rel)}${proof.context ? ' · 追述或背景记录' : ''}</span>${evidence}</div></div>`;
     }).join('');
-    const commHtml = common.length ? `<div style="margin-top:4px;color:var(--muted)">共同关联：${common.map(x=>`<a data-pgo="${x}" style="color:var(--ink2);cursor:pointer;text-decoration:underline">${esc(nodes[x].name)}</a>`).join('、')}</div>` : '';
+    const commHtml = common.length ? `<div style="margin-top:4px;color:var(--muted)">共同关联：${common.map(x=>`<a data-pgo="${x}" style="color:var(--ink2);cursor:pointer;text-decoration:underline">${esc(nodeLabel(nodes[x]))}</a>`).join('、')}</div>` : '';
     pathOut.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><span>最短路径 <b>${hops.length}</b> 跳</span><button type="button" id="pFit">聚焦路径</button></div>${stepsHtml}${commHtml}`;
     pathOut.classList.add('show');
     document.getElementById('pFit').onclick = ()=>{
       if(narrowLayout.matches){ setPathOpen(false); select(null); }
-      camAnim = null;
-      fitPath();
+      fitView(true, pathNodes);
     };
     pathOut.querySelectorAll('[data-proof-toggle]').forEach(button=>button.onclick=()=>{
       const proof = document.getElementById(button.dataset.proofToggle);
@@ -2680,12 +2682,12 @@ function buildSide(){
   bindPersonPicker(paEl, paDrop, {
     onClear: clearPathA,
     onLiveInput: clearPathA,
-    onPick: idx=>{ pathIdxA=idx; paEl.value=nodes[idx].name; recomputePath(); if(narrowLayout.matches) paEl.blur(); }
+    onPick: idx=>{ pathIdxA=idx; recomputePath(); if(narrowLayout.matches) paEl.blur(); }
   });
   bindPersonPicker(pbEl, pbDrop, {
     onClear: clearPathB,
     onLiveInput: clearPathB,
-    onPick: idx=>{ pathIdxB=idx; pbEl.value=nodes[idx].name; recomputePath(); if(narrowLayout.matches) pbEl.blur(); }
+    onPick: idx=>{ pathIdxB=idx; recomputePath(); if(narrowLayout.matches) pbEl.blur(); }
   });
   document.getElementById('pSwap').onclick = ()=>{
     const tIdx = pathIdxA, tVal = paEl.value;
@@ -2695,8 +2697,8 @@ function buildSide(){
   };
   document.getElementById('pUseSel').onclick = ()=>{
     if(sel==null) return;
-    if(pathIdxA==null || pathIdxB!=null){ pathIdxA = sel; paEl.value = nodes[sel].name; }
-    else { pathIdxB = sel; pbEl.value = nodes[sel].name; }
+    if(pathIdxA==null || pathIdxB!=null) pathIdxA = sel;
+    else pathIdxB = sel;
     recomputePath();
   };
   document.getElementById('pClr').onclick = ()=>{
@@ -2793,7 +2795,9 @@ function updateVisibility(){
     nodes.forEach((n,i)=>{ if(matchesQ(n, q)) qset.add(i); });
   }
   selectedNbr = sel!=null ? getNbr(sel) : new Set();
-  const focusNbr = (focusOnly && sel != null) ? selectedNbr : null;
+  // 路径显示期间保留单人筛选偏好，清空路径后按当前选中人物恢复。
+  focusNbr = focusOnly && sel!=null && !pathNodes.size ? selectedNbr : null;
+  document.getElementById('focusHint').hidden = !focusOnly || !pathNodes.size;
   const previous = visible;
   let cnt = 0;
   visible = nodes.map((n,i)=>{
@@ -2817,7 +2821,7 @@ function updateVisibility(){
     let kept = 0;
     for(let k=drawOrder.length-1;k>=0;k--){
       const i = drawOrder[k];
-      if(!visible[i] || (i===sel && focusOnly) || pathNodes.has(i)) continue;
+      if(!visible[i] || (i===sel && focusNbr) || pathNodes.has(i)) continue;
       if(kept < limit || i===sel){ kept++; continue; }
       visible[i] = false;
       cnt--;
@@ -3184,28 +3188,28 @@ function boot(){
   window.addEventListener('hashchange', applyHash);
   scheduleDraw();
 }
-function fitView(animate = false){
-  // 用 1%–99% 分位，避免个别离群点把视野拉得过远
+function fitView(animate = false, subset = null){
+  // 全览时忽略少数离群点。指定路径和小屏精简图必须包含全部人物。
   const xs = [], ys = [];
-  for(let i=0;i<nodes.length;i++){
+  for(const i of subset || visibleOrder){
     const n = nodes[i];
-    if(visible && !visible[i]) continue;
     xs.push(n.x); ys.push(n.y);
   }
   if(!xs.length) return;
   xs.sort((a,b)=>a-b); ys.sort((a,b)=>a-b);
   const q = (arr,p)=>arr[Math.min(arr.length-1, Math.max(0, Math.floor((arr.length-1)*p)))];
-  const compact = narrowLayout.matches && xs.length <= 14;
+  const compact = !!subset || (narrowLayout.matches && xs.length <= 14);
   const lo = compact ? 0 : 0.01, hi = compact ? 1 : 0.99;
   const x0=q(xs,lo), x1=q(xs,hi), y0=q(ys,lo), y1=q(ys,hi);
   const w = Math.max(1,x1-x0), h = Math.max(1,y1-y0);
   const panel = document.getElementById('panel');
   const below = narrowLayout.matches && !sideSheet.matches;
   const right = below ? 0 : panel.offsetWidth;
-  const margin = sideSheet.matches ? 15 : 28;
+  const margin = sideSheet.matches ? 15 : narrowLayout.matches ? 28 : 52;
   const top = compact ? document.getElementById('stageTools').offsetHeight+margin : 45;
   const bottom = compact ? (below ? panel.offsetHeight : 0)+document.getElementById('legend').offsetHeight+margin : 45;
-  const tk = Math.min(2.2, Math.max(0.10, Math.min((W-right-(compact ? 64 : 100))/w, (H-top-bottom)/h))) * 0.94;
+  const padX = compact && narrowLayout.matches ? 64 : 100;
+  const tk = Math.min(2.2, Math.max(0.10, Math.min((W-right-padX)/w, (H-top-bottom)/h))) * 0.94;
   const tx = -(x0+x1)/2-right/(2*tk), ty = -(y0+y1)/2+(top-bottom)/(2*tk);
   if(!animate) camAnim = null;
   if(animate) animateViewTo(tx, ty, tk, 460);
